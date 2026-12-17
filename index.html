@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Escáner MAC</title>
+<meta name="theme-color" content="#0E1116">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Escáner MAC">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icono.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icono-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;700;800&family=JetBrains+Mono:wght@600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0E1116;--panel:#171B22;--line:#2A303A;--ink:#F2F3F5;--mute:#9AA3AF;--y:#FFD400;--red:#FF6B6B;--ok:#5BD68A}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Manrope,system-ui,sans-serif;overflow-x:clip;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+h1,h2{margin:0;line-height:1.05;font-weight:800}
+button,input,textarea{font:inherit}
+button{cursor:pointer;min-height:48px;border-radius:14px;border:2px solid var(--line);background:var(--panel);color:var(--ink);padding:0 16px;font-weight:700}
+button:disabled{opacity:.6}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--y);outline-offset:2px}
+.mono{font-family:"JetBrains Mono",ui-monospace,monospace}
+main{max-width:640px;margin:0 auto;padding:16px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+
+<style>
+header{display:flex;align-items:center;gap:12px;padding:8px 0 16px}
+header img{width:44px;height:44px;flex:none;border-radius:10px}
+header h1{font-size:30px}
+header p{margin:2px 0 0;color:var(--mute);font-size:14px}
+#conexion{margin-left:auto;font-size:12px;font-weight:700;color:var(--mute);text-align:right}
+#conexion.ok{color:var(--ok)}#conexion.err{color:var(--red)}
+</style>
+<header>
+  <img src="icono.svg" alt="">
+  <div><h1>Escáner MAC</h1><p>MAC y nº de serie → hoja de Drive</p></div>
+  <span id="conexion">…</span>
+</header>
+
+<style>
+.pasos{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin-bottom:10px}
+.pasos div{border:2px solid var(--line);border-radius:14px;padding:8px 10px;font-size:14px;font-weight:700;color:var(--mute)}
+.pasos div b{display:block;font-size:12px}
+.pasos div.on{border-color:var(--y);color:var(--ink)}
+.pasos div.hecho{border-color:var(--ok);color:var(--ok)}
+.pasos span{font-family:"JetBrains Mono",ui-monospace,monospace;overflow-wrap:anywhere}
+#escanear{width:100%;min-height:84px;border:0;border-radius:22px;background:var(--y);color:#0E1116;font-size:22px;font-weight:800;line-height:1.2}
+#escanear small{display:block;font-size:14px;font-weight:600;opacity:.8;margin-top:4px}
+.alt{display:flex;justify-content:center;flex-wrap:wrap;gap:4px 14px;margin-top:6px}
+.alt button,.alt label{min-height:44px;border:0;background:none;color:var(--mute);font-size:14px;text-decoration:underline;font-weight:600;padding:10px;position:relative;cursor:pointer}
+.alt input{position:absolute;inset:0;opacity:0;width:100%}
+#status{min-height:24px;margin:10px 2px 0;font-weight:700}
+#status.err{color:var(--red)}#status.ok{color:var(--ok)}
+</style>
+<div class="pasos" aria-label="Pasos">
+  <div id="p1" class="on"><b>Paso 1</b>MAC: <span id="p1v">—</span></div>
+  <div id="p2"><b>Paso 2</b>Nº de serie: <span id="p2v">—</span></div>
+</div>
+<button id="escanear" type="button"><span id="esctit">📷 1 · Escanear la MAC</span><small id="escsub">Se abre la cámara y lo lee solo</small></button>
+<div class="alt">
+  <label id="fotolbl">o hacer una foto<input id="foto" type="file" accept="image/*" capture="environment" aria-label="Hacer foto"></label>
+  <button type="button" id="saltar" hidden>Sin nº de serie</button>
+  <button type="button" id="rehacer" hidden>Empezar de nuevo</button>
+</div>
+<p id="status" role="status" aria-live="polite"></p>
+
+<style>
+form{background:var(--panel);border:2px solid var(--line);border-radius:20px;padding:16px;display:grid;gap:12px;margin-top:4px}
+form label{display:grid;gap:4px;font-size:14px;color:var(--mute);font-weight:700}
+form input,form textarea{width:100%;min-height:48px;border-radius:12px;border:2px solid var(--line);background:var(--bg);color:var(--ink);padding:10px 12px;font-size:16px}
+#mac{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:22px;letter-spacing:.04em;text-transform:uppercase}
+.bad{border-color:var(--red)!important}
+.row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+.og{border:2px dashed var(--line);border-radius:12px;padding:6px 12px;display:grid;align-content:center}
+.og small{font-size:12px;color:var(--mute);font-weight:700}
+.og b{font-family:"JetBrains Mono",ui-monospace,monospace;color:var(--y);font-size:17px}
+.og span{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:14px;color:var(--mute)}
+#chips{display:flex;flex-wrap:wrap;gap:8px}#chips:empty{display:none}
+#chips p{margin:0;width:100%;font-size:13px;color:var(--mute)}
+#chips button{min-height:40px;font-size:14px;padding:0 12px;border-radius:999px;font-family:"JetBrains Mono",ui-monospace,monospace}
+#guardar{background:var(--y);color:#0E1116;border-color:var(--y);font-size:18px}
+#aviso{margin:0;font-size:14px;color:var(--y);font-weight:700}#aviso:empty{display:none}
+details{border-top:2px solid var(--line);padding-top:6px}
+details>*+*{margin-top:10px}
+details label{margin-top:10px}
+summary{cursor:pointer;color:var(--mute);font-size:14px;font-weight:700;min-height:36px;padding-top:6px}
+.nota{margin:0;font-size:13px;color:var(--mute)}
+</style>
+<form id="ficha" autocomplete="off">
+  <h2 style="font-size:20px">Equipo</h2>
+  <label>Dirección MAC<input id="mac" name="mac" placeholder="AC:F4:66:71:13:7D" spellcheck="false" autocapitalize="characters"></label>
+  <p id="aviso"></p>
+  <label>Nº de serie<input id="serie" name="serie" spellcheck="false" class="mono" autocapitalize="characters"></label>
+  <div id="chips"></div>
+  <div class="row">
+    <label>Puesto nº<input id="puesto" name="puesto" type="number" inputmode="numeric" min="0" max="250"></label>
+    <div class="og"><small>Para OpenGnsys</small><b id="ogn">—</b><span id="ogip">—</span></div>
+  </div>
+  <div class="row">
+    <label>Fabricante<input id="fabricante" name="fabricante" placeholder="HP"></label>
+    <label>Modelo<input id="modelo" name="modelo"></label>
+  </div>
+  <label>Ubicación<input id="ubicacion" name="ubicacion" placeholder="AULA 4 FES"></label>
+  <label>Notas<textarea id="notas" name="notas" rows="2"></textarea></label>
+  <button id="guardar" type="submit">Guardar en la hoja</button>
+  <details id="cfg"><summary>Ajustes: aula, nombres, IPs y tu nombre (<span id="cfgres"></span>)</summary>
+    <label>Tu nombre (sale en la hoja como «Escaneado por»)<input id="cquien" name="cquien"></label>
+    <div class="row">
+      <label>Prefijo del nombre<input id="cpref" name="cpref" spellcheck="false" autocapitalize="off"></label>
+      <label>Cifras del número<input id="cdig" name="cdig" type="number" inputmode="numeric" min="1" max="3"></label>
+    </div>
+    <label>IP del puesto 00 (profesor)<input id="cip" name="cip" inputmode="decimal" spellcheck="false"></label>
+    <p class="nota">Profesor (00) → <span id="cej1"></span> · Puesto 01 → <span id="cej2"></span></p>
+    <label>Dirección del script de la hoja (/exec)<input id="curl" name="curl" spellcheck="false" autocapitalize="off" placeholder="https://script.google.com/macros/s/…/exec"></label>
+  </details>
+</form>
+
+<style>
+.lista{margin-top:28px}
+.lista header{padding:0 0 12px;flex-wrap:wrap}
+.lista h2{font-size:22px}
+#total{color:var(--y)}
+.acciones{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-bottom:14px}
+.acciones a{display:flex;align-items:center;justify-content:center;min-height:48px;border-radius:14px;background:#1A73E8;color:#fff;font-weight:700;text-decoration:none;grid-column:1/-1;text-align:center;padding:0 12px}
+#excel{background:#1D6F42;border-color:#1D6F42;color:#fff}
+ul{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+li{background:var(--panel);border:2px solid var(--line);border-radius:16px;padding:12px 14px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;align-items:start}
+li b{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:17px;color:var(--y);overflow-wrap:anywhere}
+li span{color:var(--mute);font-size:14px;grid-column:1;overflow-wrap:anywhere}
+li button{grid-row:1/span 3;grid-column:2;min-height:44px;font-size:14px;padding:0 12px}
+li button.seguro{border-color:var(--red);color:var(--red)}
+li.pend{border-style:dashed}
+.vacio{display:block;color:var(--mute);text-align:center;padding:24px;border:2px dashed var(--line);border-radius:16px}
+</style>
+<section class="lista" aria-labelledby="t-lista">
+  <header><h2 id="t-lista">En la hoja · <span id="total">0</span> equipos</h2></header>
+  <div class="acciones">
+    <a id="abrirhoja" href="#" target="_blank" rel="noopener">Abrir la hoja de Google Drive</a>
+    <button id="excel" type="button">⬇ Excel</button>
+    <button id="og" type="button">Texto OpenGnsys</button>
+    <button id="recargar" type="button" style="grid-column:1/-1">↻ Actualizar lista</button>
+  </div>
+  <ul id="items"><li class="vacio">Cargando…</li></ul>
+</section>
+
+</main>
+
+<style>
+#camara{position:fixed;inset:0;background:#000;z-index:10;display:grid;grid-template-rows:auto minmax(0,1fr) auto}
+#camara video{width:100%;height:100%;object-fit:cover;grid-row:1/-1;grid-column:1}
+#camara .top,#camara .bot{grid-column:1;position:relative;z-index:2;padding:calc(12px + env(safe-area-inset-top)) 16px 12px;background:linear-gradient(#000c,#0000);color:#fff}
+#camara .bot{grid-row:3;padding:12px 16px calc(16px + env(safe-area-inset-bottom));background:linear-gradient(#0000,#000c);display:grid;gap:10px}
+#camara .top b{display:block;font-size:22px;font-weight:800;color:var(--y)}
+#camara .top span{font-size:15px}
+#marco{grid-row:2;grid-column:1;z-index:1;align-self:center;justify-self:center;width:86%;aspect-ratio:2.2;border:4px solid var(--y);border-radius:18px;box-shadow:0 0 0 100vmax #0006;position:relative}
+#marco::after{content:"";position:absolute;left:6%;right:6%;top:50%;height:2px;background:var(--red);opacity:.8}
+#marco.ok{border-color:var(--ok)}
+#camchips{display:flex;flex-wrap:wrap;gap:8px}#camchips:empty{display:none}
+#camchips p{margin:0;width:100%;font-size:13px;color:#ddd}
+#camchips button{min-height:44px;border-radius:999px;font-family:"JetBrains Mono",ui-monospace,monospace;font-size:15px;background:#fff;color:#000;border:0}
+.botrow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.botrow button{background:#222c;color:#fff;border-color:#fff4}
+#linterna[aria-pressed=true]{background:var(--y);color:#000}
+</style>
+<div id="camara" hidden>
+  <video id="video" playsinline muted autoplay></video>
+  <div class="top"><b id="camtit">Apunta al código de la MAC</b><span id="camsub">Mete el código dentro del recuadro. Se lee solo.</span></div>
+  <div id="marco"></div>
+  <div class="bot">
+    <div id="camchips"></div>
+    <div class="botrow">
+      <button id="linterna" type="button" aria-pressed="false" hidden>🔦 Linterna</button>
+      <button id="cerrar" type="button">Cerrar</button>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="config.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const C=window.ESCANER_CONFIG||{};
+const LS={cfg:'emw-cfg',pend:'emw-pendientes',cache:'emw-lista'};
+const ls={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+
+let cfg=Object.assign({pref:'a4fes',dig:2,ip:'172.18.2.150',quien:'',url:C.scriptUrl||'',ubic:'',fab:''},ls.get(LS.cfg,{}));
+if(!cfg.url && C.scriptUrl) cfg.url=C.scriptUrl;
+let filas=ls.get(LS.cache,[]), pendientes=ls.get(LS.pend,[]), extra=[], paso='mac', pendingDel=null;
+
+// ---------- utilidades ----------
+function toMac(raw){
+  if(!raw) return null;
+  const s=String(raw).toUpperCase().replace(/MAC\s*(ID|ADDRESS|ADDR)?\s*[:=]?/g,'').replace(/[\s:\-\.]/g,'');
+  if(/^[0-9A-F]{12}$/.test(s)) return s.match(/../g).join(':');
+  const m=String(raw).toUpperCase().match(/\b([0-9A-F]{2}[:\-]){5}[0-9A-F]{2}\b/);
+  return m? m[0].replace(/-/g,':') : null;
+}
+const macId=m=>m.replace(/:/g,'');
+const pareceSerie=t=>/[A-Z]/i.test(t)&&/\d/.test(t)&&t.length>=6&&t.length<=20;
+const fmt=d=>{const p=n=>String(n).padStart(2,'0');return `${p(d.getDate())}/${p(d.getMonth()+1)}/${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}`;};
+const hoy=()=>{const d=new Date(),p=n=>String(n).padStart(2,'0');return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}`;};
+function status(m,c=''){const s=$('status');s.textContent=m;s.className=c;}
+function avisa(){ if(navigator.vibrate) navigator.vibrate(80);
+  try{const a=new (window.AudioContext||window.webkitAudioContext)(),o=a.createOscillator(),g=a.createGain();o.frequency.value=1200;g.gain.value=.15;o.connect(g);g.connect(a.destination);o.start();o.stop(a.currentTime+.12);}catch(e){} }
+
+// ---------- nombres e IPs ----------
+function nombreDe(n){ return n!=null? cfg.pref+String(n).padStart(+cfg.dig||1,'0') : ''; }
+function ipDe(n){ const m=String(cfg.ip).trim().match(/^(\d+\.\d+\.\d+\.)(\d+)$/); if(n==null||!m) return ''; const o=+m[2]+n; return o>254?'':m[1]+o; }
+function leePuesto(){ const v=$('puesto').value.trim(); if(v==='') return null; const n=parseInt(v,10); return isNaN(n)||n<0?null:n; }
+const puestoDe=f=>{ const v=String(f['Puesto']||'').trim(); if(v==='') return null; const n=parseInt(v,10); return isNaN(n)?null:n; };
+function todos(){ return filas.concat(pendientes.map(p=>p.equipo)); }
+function siguientePuesto(){ const u=new Set(todos().map(puestoDe)); let n=0; while(u.has(n)) n++; return n; }
+function pintaOG(){
+  const n=leePuesto(), mac=toMac($('mac').value);
+  $('ogn').textContent=(nombreDe(n)||'—')+(n===0?' · profesor':''); $('ogip').textContent=ipDe(n)||'—';
+  const dup=n!=null && todos().find(f=>puestoDe(f)===n && f['MAC (con :)']!==mac);
+  $('puesto').classList.toggle('bad',!!dup);
+  $('cfgres').textContent=(cfg.quien||'sin nombre')+' · '+cfg.pref+'… '+cfg.ip;
+  $('cej1').textContent=nombreDe(0)+' '+ipDe(0); $('cej2').textContent=nombreDe(1)+' '+ipDe(1);
+  return dup;
+}
+$('cquien').value=cfg.quien; $('cpref').value=cfg.pref; $('cdig').value=cfg.dig; $('cip').value=cfg.ip; $('curl').value=cfg.url;
+if(cfg.ubic) $('ubicacion').value=cfg.ubic; if(cfg.fab) $('fabricante').value=cfg.fab;
+if(!cfg.url) $('cfg').open=true;
+for(const id of ['cquien','cpref','cdig','cip','curl']) $(id).addEventListener('input',()=>{
+  Object.assign(cfg,{quien:$('cquien').value.trim(),pref:$('cpref').value.trim(),dig:parseInt($('cdig').value,10)||2,ip:$('cip').value.trim(),url:$('curl').value.trim()});
+  ls.set(LS.cfg,cfg); pintaOG(); if(id==='curl') cargar();
+});
+$('puesto').addEventListener('input',pintaOG);
+if(C.sheetUrl) $('abrirhoja').href=C.sheetUrl; else $('abrirhoja').hidden=true;
+
+// ---------- pasos ----------
+function setPaso(p){
+  paso=p;
+  const mac=$('mac').value.trim(), serie=$('serie').value.trim();
+  $('p1').className=p==='mac'?'on':'hecho';
+  $('p2').className=p==='serie'?'on':(p==='listo'?'hecho':'');
+  $('p1v').textContent=mac||'—';
+  $('p2v').textContent=p==='listo'?(serie||'sin nº de serie'):'—';
+  $('escanear').hidden=p==='listo'; $('fotolbl').hidden=p==='listo';
+  $('esctit').textContent=p==='mac'?'📷 1 · Escanear la MAC':'📷 2 · Escanear el nº de serie';
+  $('escsub').textContent=p==='mac'?'Se abre la cámara y lo lee solo':'El código del número de serie (S/N)';
+  $('saltar').hidden=p!=='serie'; $('rehacer').hidden=p==='mac';
+  if(p==='listo' && !$('puesto').value){ const prev=filas.find(f=>f['MAC (con :)']===toMac(mac)); const pp=prev&&puestoDe(prev); $('puesto').value=pp!=null?pp:siguientePuesto(); }
+  pintaOG();
+}
+$('saltar').addEventListener('click',()=>{ cerrarCamara(); setPaso('listo'); status('Sin nº de serie. Revisa y pulsa «Guardar».'); });
+$('rehacer').addEventListener('click',()=>{ for(const id of ['mac','serie','puesto']) $(id).value=''; extra=[]; renderChips(); setPaso('mac'); status(''); });
+
+function ponMac(mac){ $('mac').value=mac; checkMac(); avisa(); setPaso('serie'); status('✔ MAC '+mac+'. Ahora el número de serie.','ok'); }
+function ponSerie(t,otros){ $('serie').value=t; extra=(otros||[]).filter(x=>x!==t); renderChips(); avisa(); setPaso('listo'); status('✔ Nº de serie '+t+'. Revisa y pulsa «Guardar».','ok'); }
+
+function renderChips(){
+  $('chips').innerHTML=extra.length?'<p>Otros códigos leídos (toca para ponerlo como nº de serie):</p>'+extra.map((t,i)=>`<button type="button" data-i="${i}">${esc(t)}</button>`).join(''):'';
+}
+$('chips').addEventListener('click',e=>{const b=e.target.closest('button');if(b){const t=extra[+b.dataset.i];extra[+b.dataset.i]=$('serie').value;$('serie').value=t;$('p2v').textContent=t;renderChips();}});
+
+function checkMac(){
+  const v=$('mac').value.trim(), m=toMac(v);
+  $('mac').classList.toggle('bad',!!v&&!m);
+  const dup=m&&filas.find(f=>f['MAC (con :)']===m);
+  $('aviso').textContent=dup?'Esta MAC ya está en la hoja'+(dup['Nombre']?' ('+dup['Nombre']+')':'')+'. Si guardas, se actualiza esa fila.':'';
+  return m;
+}
+$('mac').addEventListener('input',checkMac);
+$('mac').addEventListener('blur',()=>{const m=toMac($('mac').value);if(m){$('mac').value=m;if(paso==='mac'){setPaso('serie');status('MAC escrita. Ahora el número de serie.','ok');}else $('p1v').textContent=m;}});
+$('serie').addEventListener('input',()=>{if(paso==='listo')$('p2v').textContent=$('serie').value.trim()||'sin nº de serie';});
+
+// ---------- lectura de códigos ----------
+const Z=()=>window.ZXing;
+let reader=null;
+function zx(){
+  if(reader||!Z()) return reader;
+  const h=new Map();
+  h.set(Z().DecodeHintType.TRY_HARDER,true);
+  h.set(Z().DecodeHintType.POSSIBLE_FORMATS,[Z().BarcodeFormat.CODE_128,Z().BarcodeFormat.CODE_39,Z().BarcodeFormat.CODE_93,Z().BarcodeFormat.EAN_13,Z().BarcodeFormat.ITF,Z().BarcodeFormat.QR_CODE,Z().BarcodeFormat.DATA_MATRIX]);
+  reader=new (Z().MultiFormatReader)(); reader.setHints(h); return reader;
+}
+function leeCanvas(cv,invertir=true){
+  const r=zx(); if(!r) return null;
+  const dec=()=>{try{return r.decode(new (Z().BinaryBitmap)(new (Z().HybridBinarizer)(new (Z().HTMLCanvasElementLuminanceSource)(cv)))).getText();}catch(e){return null;}};
+  let t=dec(); if(t||!invertir) return t;
+  const g=cv.getContext('2d',{willReadFrequently:true}),d=g.getImageData(0,0,cv.width,cv.height),a=d.data;
+  for(let i=0;i<a.length;i+=4){a[i]=255-a[i];a[i+1]=255-a[i+1];a[i+2]=255-a[i+2];}
+  g.putImageData(d,0,0); return dec();
+}
+let detector=null;
+if('BarcodeDetector' in window){ BarcodeDetector.getSupportedFormats().then(f=>{ const w=['code_128','code_39','code_93','ean_13','itf','qr_code','data_matrix'].filter(x=>f.includes(x)); if(w.length) detector=new BarcodeDetector({formats:w}); }).catch(()=>{}); }
+
+const quiere=(lista)=>paso==='mac'?lista.find(toMac):lista.find(x=>!toMac(x)&&pareceSerie(x));
+
+// ---------- cámara en directo ----------
+let stream=null, bucle=null, vistos=new Set(), ocupado=false;
+const cv=document.createElement('canvas');
+async function abrirCamara(){
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){ status('Este navegador no deja usar la cámara en directo. Usa «hacer una foto».','err'); return; }
+  try{
+    stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080},focusMode:'continuous'}});
+  }catch(e){ status(e.name==='NotAllowedError'?'No se dio permiso a la cámara. Permítela en los ajustes del navegador para esta página.':'No se pudo abrir la cámara: '+e.message,'err'); return; }
+  const v=$('video'); v.srcObject=stream; await v.play().catch(()=>{});
+  const tr=stream.getVideoTracks()[0], cap=tr.getCapabilities?tr.getCapabilities():{};
+  $('linterna').hidden=!cap.torch; $('linterna').setAttribute('aria-pressed','false');
+  try{ if(cap.focusMode&&cap.focusMode.includes('continuous')) await tr.applyConstraints({advanced:[{focusMode:'continuous'}]}); }catch(e){}
+  vistos=new Set(); $('camchips').innerHTML=''; textoCamara();
+  $('camara').hidden=false; document.body.style.overflow='hidden';
+  bucle=setInterval(fotograma,180);
+}
+function textoCamara(){
+  $('camtit').textContent=paso==='mac'?'Paso 1 · Código de la MAC':'Paso 2 · Código del nº de serie';
+  $('camsub').textContent=paso==='mac'?'Mete el código de la MAC dentro del recuadro. Se lee solo.':'Ahora el código del número de serie (en HP, el cuadrado). Se lee solo.';
+  $('marco').className='';
+}
+function cerrarCamara(){
+  clearInterval(bucle); bucle=null;
+  if(stream){ stream.getTracks().forEach(t=>t.stop()); stream=null; }
+  $('camara').hidden=true; document.body.style.overflow='';
+}
+$('escanear').addEventListener('click',abrirCamara);
+$('cerrar').addEventListener('click',cerrarCamara);
+$('linterna').addEventListener('click',async()=>{ const tr=stream&&stream.getVideoTracks()[0]; if(!tr) return; const on=$('linterna').getAttribute('aria-pressed')!=='true'; try{ await tr.applyConstraints({advanced:[{torch:on}]}); $('linterna').setAttribute('aria-pressed',String(on)); }catch(e){} });
+
+async function fotograma(){
+  const v=$('video'); if(ocupado||!v.videoWidth) return; ocupado=true;
+  try{
+    const W=v.videoWidth,H=v.videoHeight;
+    // zona del recuadro (centro, 86% del ancho visible), algo más alta para dar margen
+    const sw=Math.round(W*0.9), sh=Math.round(Math.min(H, sw/1.6)), sx=Math.round((W-sw)/2), sy=Math.round((H-sh)/2);
+    const k=Math.min(1,1280/sw); cv.width=Math.round(sw*k); cv.height=Math.round(sh*k);
+    cv.getContext('2d',{willReadFrequently:true}).drawImage(v,sx,sy,sw,sh,0,0,cv.width,cv.height);
+    let leidos=[];
+    if(detector){ try{ leidos=(await detector.detect(cv)).map(b=>b.rawValue).filter(Boolean); }catch(e){} }
+    if(!quiere(leidos)){ const t=leeCanvas(cv); if(t) leidos.push(t); }
+    nuevos(leidos);
+  }finally{ ocupado=false; }
+}
+function nuevos(leidos){
+  const antes=vistos.size; leidos.forEach(t=>vistos.add(t));
+  const lista=[...vistos], hit=quiere(lista);
+  if(hit){
+    $('marco').className='ok';
+    if(paso==='mac'){ ponMac(toMac(hit)); vistos=new Set(); $('camchips').innerHTML=''; setTimeout(textoCamara,500); }
+    else { ponSerie(hit, lista.filter(x=>!toMac(x))); cerrarCamara(); }
+    return;
+  }
+  if(vistos.size!==antes) pintaCamChips();
+}
+function pintaCamChips(){
+  const otros=[...vistos].filter(x=>paso==='mac'?true:!toMac(x));
+  $('camchips').innerHTML=otros.length?'<p>'+(paso==='mac'?'He leído estos, pero ninguno es una MAC:':'¿Es alguno de estos el nº de serie? Tócalo:')+'</p>'+otros.map((t,i)=>`<button type="button" data-t="${esc(t)}">${esc(t)}</button>`).join(''):'';
+}
+$('camchips').addEventListener('click',e=>{ const b=e.target.closest('button[data-t]'); if(!b||paso!=='serie') return; ponSerie(b.dataset.t,[...vistos].filter(x=>!toMac(x))); cerrarCamara(); });
+
+// ---------- foto (alternativa) ----------
+$('foto').addEventListener('change',async e=>{
+  const f=e.target.files&&e.target.files[0]; e.target.value=''; if(!f) return;
+  status('Leyendo la foto…');
+  const img=new Image(); img.src=URL.createObjectURL(f);
+  try{ await img.decode(); }catch(err){ status('No se pudo abrir la foto.','err'); return; }
+  const found=new Set();
+  if(detector){ try{ (await detector.detect(img)).forEach(b=>found.add(b.rawValue)); }catch(e){} }
+  if(!quiere([...found])){
+    const k=Math.min(1,1600/Math.max(img.naturalWidth,img.naturalHeight));
+    for(const rot of [0,90]){
+      const w=Math.round(img.naturalWidth*k),h=Math.round(img.naturalHeight*k),base=document.createElement('canvas');
+      base.width=rot?h:w; base.height=rot?w:h; const g=base.getContext('2d'); if(rot){g.translate(h,0);g.rotate(Math.PI/2);} g.drawImage(img,0,0,w,h);
+      const reg=[[0,1]]; for(let i=0;i<=4;i++) reg.push([i/6,2/6]);
+      for(const [y0,hh] of reg){
+        const c=document.createElement('canvas'); c.width=base.width; c.height=Math.max(40,Math.round(base.height*hh));
+        c.getContext('2d',{willReadFrequently:true}).drawImage(base,0,Math.round(base.height*y0),base.width,c.height,0,0,base.width,c.height);
+        const t=leeCanvas(c); if(t) found.add(t); await new Promise(r=>setTimeout(r,0));
+        if(quiere([...found])) break;
+      }
+      if(quiere([...found])) break;
+    }
+  }
+  const lista=[...found], hit=quiere(lista);
+  if(paso==='mac'){ hit?ponMac(toMac(hit)):status(lista.length?'He leído un código, pero no es una MAC.':'No encuentro ningún código. Acércate más y que salga nítido.','err'); }
+  else { const otros=lista.filter(x=>!toMac(x)); if(hit||otros.length) ponSerie(hit||otros[0],otros); else status(lista.length?'Ese código es la MAC. Haz la foto al del número de serie.':'No encuentro ningún código. Acércate más.','err'); }
+});
+
+// ---------- hoja de Google (Apps Script) ----------
+function conexion(t,c){ const e=$('conexion'); e.textContent=t; e.className=c||''; }
+async function api(body){
+  if(!cfg.url) throw new Error('Falta la dirección del script (Ajustes).');
+  const r = body ? await fetch(cfg.url,{method:'POST',body:JSON.stringify(body)}) : await fetch(cfg.url);
+  const j=await r.json();
+  if(!j.ok) throw new Error(j.error||'Error en la hoja');
+  return j;
+}
+async function cargar(){
+  if(!cfg.url){ conexion('sin hoja','err'); render(); return; }
+  conexion('conectando…');
+  try{ const j=await api(); filas=j.filas; ls.set(LS.cache,filas); conexion('● hoja conectada','ok'); }
+  catch(e){ conexion('sin conexión','err'); }
+  render(); enviarPendientes();
+}
+async function enviarPendientes(){
+  if(!pendientes.length||!cfg.url) return;
+  const cola=pendientes.slice();
+  for(const p of cola){
+    try{ const j=await api(p); filas=j.filas; ls.set(LS.cache,filas); pendientes=pendientes.filter(x=>x!==p); ls.set(LS.pend,pendientes); }
+    catch(e){ break; }
+  }
+  render();
+}
+window.addEventListener('online',enviarPendientes);
+
+$('ficha').addEventListener('submit',async e=>{
+  e.preventDefault();
+  const mac=checkMac();
+  if(!mac){ status('Falta una MAC válida.','err'); $('mac').focus(); return; }
+  const n=leePuesto(), dup=pintaOG();
+  if(dup){ status('El puesto '+n+' ya lo tiene '+dup['MAC (con :)']+'. Cambia el número.','err'); $('puesto').focus(); return; }
+  const serie=$('serie').value.trim();
+  const equipo={'Puesto':n==null?'':(n===0?'00':String(n).padStart(2,'0')),'Nombre':nombreDe(n),'Dirección IP':ipDe(n),
+    'Dirección MAC':macId(mac),'MAC (con :)':mac,'Nº de serie':serie,'Fabricante':$('fabricante').value.trim(),'Modelo':$('modelo').value.trim(),
+    'Ubicación':$('ubicacion').value.trim(),'Notas':$('notas').value.trim(),'Fecha y hora':fmt(new Date()),'Escaneado por':cfg.quien,
+    'Otros códigos':extra.filter(x=>x!==serie).join(' | ')};
+  cfg.ubic=equipo['Ubicación']; cfg.fab=equipo['Fabricante']; ls.set(LS.cfg,cfg);
+  const peticion={accion:'guardar',equipo,clave:C.clave||''};
+  $('guardar').disabled=true; $('guardar').textContent='Guardando…';
+  try{
+    const j=await api(peticion); filas=j.filas; ls.set(LS.cache,filas);
+    status('✔ Guardado en la hoja: '+(equipo['Nombre']||mac)+'. Siguiente equipo.','ok'); conexion('● hoja conectada','ok');
+  }catch(err){
+    pendientes=pendientes.filter(p=>p.equipo['MAC (con :)']!==mac).concat(peticion); ls.set(LS.pend,pendientes);
+    status('Sin conexión con la hoja: lo guardo en el móvil y lo envío en cuanto haya conexión. ('+err.message+')','err'); conexion('pendiente','err');
+  }finally{ $('guardar').disabled=false; $('guardar').textContent='Guardar en la hoja'; }
+  for(const id of ['mac','serie','modelo','notas','puesto']) $(id).value='';
+  extra=[]; renderChips(); $('aviso').textContent=''; setPaso('mac'); render(); window.scrollTo({top:0,behavior:'smooth'});
+});
+
+// ---------- lista ----------
+function ordenadas(){ return todos().slice().sort((a,b)=>(puestoDe(a)??999)-(puestoDe(b)??999)); }
+function render(){
+  const pm=new Set(pendientes.map(p=>p.equipo['MAC (con :)']));
+  const l=ordenadas();
+  $('total').textContent=l.length;
+  $('items').innerHTML=l.length?l.map(f=>{const m=f['MAC (con :)'],p=pm.has(m);return `<li class="${p?'pend':''}"><b>${f['Nombre']?esc(f['Nombre'])+(puestoDe(f)===0?' (profesor)':'')+' · ':''}${esc(m)}</b><button type="button" data-mac="${esc(m)}" class="${pendingDel===m?'seguro':''}">${pendingDel===m?'¿Borrar?':'Borrar'}</button><span>${esc([f['Nº de serie']&&'S/N '+f['Nº de serie'],f['Dirección IP'],f['Ubicación']].filter(Boolean).join(' · ')||'—')}</span><span>${p?'⏳ pendiente de enviar':esc([f['Fecha y hora'],f['Escaneado por']].filter(Boolean).join(' · '))}</span></li>`;}).join('')
+    :`<li class="vacio">${cfg.url?'La hoja está vacía. Escanea el primer equipo.':'Pon la dirección del script en Ajustes para conectar con la hoja.'}</li>`;
+  checkMac(); pintaOG();
+}
+$('items').addEventListener('click',async e=>{
+  const b=e.target.closest('button[data-mac]'); if(!b) return; const m=b.dataset.mac;
+  if(pendingDel!==m){ pendingDel=m; render(); setTimeout(()=>{if(pendingDel===m){pendingDel=null;render();}},4000); return; }
+  pendingDel=null;
+  if(pendientes.some(p=>p.equipo['MAC (con :)']===m)){ pendientes=pendientes.filter(p=>p.equipo['MAC (con :)']!==m); ls.set(LS.pend,pendientes); render(); return; }
+  try{ const j=await api({accion:'borrar',equipo:{'MAC (con :)':m},clave:C.clave||''}); filas=j.filas; ls.set(LS.cache,filas); status('Borrado de la hoja: '+m,'ok'); }
+  catch(err){ status('No se pudo borrar: '+err.message,'err'); }
+  render();
+});
+$('recargar').addEventListener('click',cargar);
+
+// ---------- exportar ----------
+const COLS=['Puesto','Nombre','Dirección IP','Dirección MAC','MAC (con :)','Nº de serie','Fabricante','Modelo','Ubicación','Notas','Fecha y hora','Escaneado por','Otros códigos'];
+$('excel').addEventListener('click',()=>{
+  const l=ordenadas(); if(!l.length){ status('No hay equipos.','err'); return; }
+  if(!window.XLSX){ status('No se ha cargado el generador de Excel. Usa «Abrir la hoja» → Archivo → Descargar.','err'); return; }
+  const ws=XLSX.utils.aoa_to_sheet([COLS,...l.map(f=>COLS.map(c=>String(f[c]??'')))]);
+  ws['!cols']=[8,12,14,15,19,16,12,16,16,22,17,16,22].map(w=>({wch:w})); ws['!autofilter']={ref:ws['!ref']};
+  const wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,'Equipos');
+  XLSX.writeFile(wb,`equipos_MAC_${hoy()}.xlsx`); status('Excel descargado.','ok');
+});
+$('og').addEventListener('click',async()=>{
+  const ok=ordenadas().filter(f=>f['Nombre']&&f['Dirección IP']);
+  if(!ok.length){ status('Ningún equipo tiene puesto todavía.','err'); return; }
+  const txt=ok.map(f=>`host ${f['Nombre']} { hardware ethernet ${f['MAC (con :)']}; fixed-address ${f['Dirección IP']}; }`).join('\n');
+  try{ await navigator.clipboard.writeText(txt); status(`Copiadas ${ok.length} líneas para «Incorporar ordenadores» de OpenGnsys.`,'ok'); }
+  catch(e){ status('No se pudo copiar.','err'); }
+});
+
+setPaso('mac'); render(); cargar();
+if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>
