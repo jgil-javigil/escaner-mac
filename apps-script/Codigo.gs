@@ -30,10 +30,9 @@ function hoja_() {
   return { sh, cab };
 }
 
-// El apóstrofo inicial obliga a Google a guardarlo como texto (no se muestra en la hoja)
+// Todo se escribe como texto (las celdas tienen formato «texto sin formato»)
 function txt_(v) {
-  v = (v === undefined || v === null) ? '' : String(v);
-  return v === '' ? '' : "'" + v;
+  return (v === undefined || v === null) ? '' : String(v);
 }
 
 function salida_(o) {
