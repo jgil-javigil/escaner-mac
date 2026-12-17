@@ -30,6 +30,12 @@ function hoja_() {
   return { sh, cab };
 }
 
+// El apóstrofo inicial obliga a Google a guardarlo como texto (no se muestra en la hoja)
+function txt_(v) {
+  v = (v === undefined || v === null) ? '' : String(v);
+  return v === '' ? '' : "'" + v;
+}
+
 function salida_(o) {
   return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
 }
@@ -69,10 +75,11 @@ function doPost(e) {
       if (fila > 0) sh.deleteRow(fila + 1);
     } else if (fila > 0) {
       // Actualiza: lo que llega vacío no borra lo que ya hubiera escrito a mano
-      const nueva = cab.map((c, i) => (eq[c] !== undefined && eq[c] !== '') ? String(eq[c]) : v[fila][i]);
+      const nueva = cab.map((c, i) => txt_((eq[c] !== undefined && eq[c] !== '') ? eq[c] : v[fila][i]));
       sh.getRange(fila + 1, 1, 1, cab.length).setValues([nueva]);
     } else {
-      sh.appendRow(cab.map(c => eq[c] !== undefined ? String(eq[c]) : ''));
+      const n = sh.getLastRow() + 1;
+      sh.getRange(n, 1, 1, cab.length).setValues([cab.map(c => txt_(eq[c]))]);
     }
     return salida_(listar_());
   } catch (err) {
